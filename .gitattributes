@@ -1,0 +1,6 @@
+# Blazor components mix Razor markup with C# application logic. Classify them
+# as C# for GitHub's repository language summary.
+*.razor linguist-language=C#
+
+# Bootstrap is third-party code and should not affect project language stats.
+EmployeeManagementBlazor/wwwroot/lib/** linguist-vendored
