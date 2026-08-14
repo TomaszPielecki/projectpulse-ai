@@ -1,0 +1,156 @@
+@page "/demo-data"
+@inject BankingDemoDataService DemoDataService
+@inject IEmployeeService EmployeeService
+@inject IProjectService ProjectService
+@rendermode InteractiveServer
+
+<PageTitle>Dane demo - AI Workforce Dashboard</PageTitle>
+
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col">
+            <h1 class="page-title">🏦 Bankowe dane demo</h1>
+            <p class="text-muted">
+                Mini-moduł do szybkiego doładowania przykładowych pracowników, projektów i przypisań zespołu — scenariusz liczony względem dzisiejszej daty komputera.
+            </p>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item"><a href="/">Dashboard</a></li>
+                    <li class="breadcrumb-item active">Dane demo</li>
+                </ol>
+            </nav>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-7">
+            <div class="card">
+                <div class="card-header coffee-header">
+                    <h5 class="mb-0">⚙️ Pakiet demo: bank / ryzyko / AI</h5>
+                </div>
+                <div class="card-body">
+                    <p>
+                        Ten pakiet dodaje przykładowy zespół i projekty, które lepiej pokazują projekt w portfolio:
+                        AI governance, instant payments fraud, operational resilience, credit risk scoring,
+                        regulatory reporting i GenAI assistant.
+                    </p>
+
+                    <button class="btn btn-primary" @onclick="AddDemoData" disabled="@isLoading">
+                        @if (isLoading)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2" role="status"></span>
+                        }
+                        Dodaj bankowe dane demo
+                    </button>
+
+                    @if (!string.IsNullOrWhiteSpace(message))
+                    {
+                        <div class="alert @messageClass mt-4">
+                            @message
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="card">
+                <div class="card-header coffee-header">
+                    <h5 class="mb-0">📊 Aktualny stan</h5>
+                </div>
+                <div class="card-body">
+                    <div class="demo-stat">
+                        <span>Pracownicy</span>
+                        <strong>@employeeCount</strong>
+                    </div>
+                    <div class="demo-stat">
+                        <span>Projekty</span>
+                        <strong>@projectCount</strong>
+                    </div>
+                    <div class="demo-stat">
+                        <span>Aktywne projekty</span>
+                        <strong>@activeProjectCount</strong>
+                    </div>
+                    <div class="demo-stat">
+                        <span>Projekty wysokiego ryzyka</span>
+                        <strong>@highPriorityProjectCount</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .demo-stat {
+        align-items: center;
+        border-bottom: 1px solid rgba(210, 180, 140, 0.35);
+        display: flex;
+        justify-content: space-between;
+        padding: 0.9rem 0;
+    }
+
+    .demo-stat:last-child {
+        border-bottom: none;
+    }
+
+    .demo-stat span {
+        color: var(--coffee-medium);
+        font-weight: 600;
+    }
+
+    .demo-stat strong {
+        color: var(--coffee-dark);
+        font-size: 1.6rem;
+    }
+</style>
+
+@code {
+    private bool isLoading;
+    private string message = "";
+    private string messageClass = "alert-info";
+    private int employeeCount;
+    private int projectCount;
+    private int activeProjectCount;
+    private int highPriorityProjectCount;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadStats();
+    }
+
+    private async Task AddDemoData()
+    {
+        isLoading = true;
+        message = "";
+
+        try
+        {
+            var result = await DemoDataService.AddBankingDemoDataAsync();
+            await LoadStats();
+
+            messageClass = "alert-success";
+            message = $"Dodano: {result.EmployeesAdded} pracowników, {result.ProjectsAdded} projektów i {result.AssignmentsAdded} przypisań. Jeśli wynik to 0, dane już były w bazie.";
+        }
+        catch (Exception ex)
+        {
+            messageClass = "alert-danger";
+            message = $"Nie udało się dodać danych demo: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task LoadStats()
+    {
+        var employees = await EmployeeService.GetEmployeesAsync();
+        var projects = await ProjectService.GetProjectsAsync();
+
+        employeeCount = employees.Count;
+        projectCount = projects.Count;
+        activeProjectCount = projects.Count(p => p.Status == ProjectStatus.InProgress);
+        highPriorityProjectCount = projects.Count(p => p.Priority is ProjectPriority.High or ProjectPriority.Urgent);
+    }
+}

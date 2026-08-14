@@ -1,0 +1,129 @@
+@page "/employees/create"
+@inject IEmployeeService EmployeeService
+@inject NavigationManager Navigation
+
+<PageTitle>Dodaj pracownika</PageTitle>
+
+<div class="container-fluid py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-light">
+                    <h3 class="mb-0">➕ Dodaj pracownika</h3>
+                </div>
+                <div class="card-body">
+                    @if (!string.IsNullOrWhiteSpace(statusMessage))
+                    {
+                        <div class="alert alert-info">@statusMessage</div>
+                    }
+
+                    <EditForm Model="employee" OnValidSubmit="HandleSubmit">
+                        <DataAnnotationsValidator />
+
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Imię *</label>
+                                <InputText @bind-Value="employee.FirstName" class="form-control" />
+                                <ValidationMessage For="() => employee.FirstName" />
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label">Nazwisko *</label>
+                                <InputText @bind-Value="employee.LastName" class="form-control" />
+                                <ValidationMessage For="() => employee.LastName" />
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label">Email *</label>
+                                <InputText @bind-Value="employee.Email" type="email" class="form-control" />
+                                <ValidationMessage For="() => employee.Email" />
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label">Telefon</label>
+                                <InputText @bind-Value="employee.PhoneNumber" class="form-control" />
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label">Departament</label>
+                                <InputSelect @bind-Value="employee.Department" class="form-select">
+                                    @foreach (var dept in Enum.GetValues<Department>())
+                                    {
+                                        <option value="@dept">@dept</option>
+                                    }
+                                </InputSelect>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label">Stanowisko</label>
+                                <InputSelect @bind-Value="employee.Position" class="form-select">
+                                    @foreach (var position in Enum.GetValues<Position>())
+                                    {
+                                        <option value="@position">@position</option>
+                                    }
+                                </InputSelect>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label">Typ zatrudnienia</label>
+                                <InputSelect @bind-Value="employee.EmploymentType" class="form-select">
+                                    @foreach (var type in Enum.GetValues<EmploymentType>())
+                                    {
+                                        <option value="@type">@type</option>
+                                    }
+                                </InputSelect>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label">Wynagrodzenie (PLN)</label>
+                                <InputNumber @bind-Value="employee.Salary" class="form-control" />
+                                <ValidationMessage For="() => employee.Salary" />
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label">Data zatrudnienia</label>
+                                <InputDate @bind-Value="employee.HireDate" class="form-control" />
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-end gap-2 mt-4">
+                            <button type="button" class="btn btn-secondary" @onclick="GoBack">Anuluj</button>
+                            <button type="submit" class="btn btn-primary">💾 Zapisz</button>
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private Employee employee = new()
+    {
+        HireDate = DateTime.Today,
+        Department = Department.IT,
+        Position = Position.Developer,
+        EmploymentType = EmploymentType.FullTime,
+        Salary = 5000m
+    };
+
+    private string statusMessage = string.Empty;
+
+    private async Task HandleSubmit()
+    {
+        try
+        {
+            await EmployeeService.CreateEmployeeAsync(employee);
+            Navigation.NavigateTo("/employees");
+        }
+        catch (Exception ex)
+        {
+            statusMessage = ex.Message;
+        }
+    }
+
+    private void GoBack()
+    {
+        Navigation.NavigateTo("/employees");
+    }
+}

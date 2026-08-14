@@ -1,0 +1,702 @@
+@page "/reports"
+@using EmployeeManagementBlazor.Models
+@using EmployeeManagementBlazor.Services
+@inject IProjectService ProjectService
+@inject IEmployeeService EmployeeService
+@rendermode InteractiveServer
+
+<PageTitle>Raporty - HR Manager</PageTitle>
+
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col">
+            <h1 class="page-title">📋 Centrum Raportów</h1>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item"><a href="/">Dashboard</a></li>
+                    <li class="breadcrumb-item active">Raporty</li>
+                </ol>
+            </nav>
+        </div>
+    </div>
+
+    <!-- Report Generation Tools -->
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header coffee-header">
+                    <h5 class="mb-0">🔧 Generator Raportów</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label">Typ Raportu</label>
+                                <select class="form-select" @bind="selectedReportType">
+                                    <option value="">Wybierz typ raportu...</option>
+                                    <option value="employee">Raport Pracowników</option>
+                                    <option value="project">Raport Projektów</option>
+                                    <option value="salary">Analiza Wynagrodzeń</option>
+                                    <option value="performance">Raport Wydajności</option>
+                                    <option value="department">Analiza Działów</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="mb-3">
+                                <label class="form-label">Data Od</label>
+                                <input type="date" class="form-control" @bind="startDate" />
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="mb-3">
+                                <label class="form-label">Data Do</label>
+                                <input type="date" class="form-control" @bind="endDate" />
+                            </div>
+                        </div>
+                        <div class="col-md-2">
+                            <div class="mb-3">
+                                <label class="form-label">&nbsp;</label>
+                                <div class="d-grid">
+                                    <button class="btn btn-primary" @onclick="GenerateReport"
+                                        disabled="@(string.IsNullOrEmpty(selectedReportType))">
+                                        <i class="bi bi-play-fill"></i> Generuj
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header coffee-header">
+                    <h5 class="mb-0">📈 Szybkie Statystyki</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-6">
+                            <div class="stat-item">
+                                <h4 class="text-primary">@totalReports</h4>
+                                <small>Wygenerowane Raporty</small>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="stat-item">
+                                <h4 class="text-success">@reportsThisMonth</h4>
+                                <small>W tym miesiącu</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (loading)
+    {
+        <div class="text-center py-4">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Generowanie raportu...</span>
+            </div>
+            <p class="mt-2">Przygotowywanie raportu...</p>
+        </div>
+    }
+    else if (generatedReport != null)
+    {
+        <!-- Generated Report Display -->
+        <div class="card">
+            <div class="card-header coffee-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">📊 @generatedReport.Title</h5>
+                <div>
+                    <button class="btn btn-sm btn-outline-primary me-2" @onclick="ExportToPdf">
+                        <i class="bi bi-file-pdf"></i> PDF
+                    </button>
+                    <button class="btn btn-sm btn-outline-success me-2" @onclick="ExportToExcel">
+                        <i class="bi bi-file-excel"></i> Excel
+                    </button>
+                    <button class="btn btn-sm btn-outline-info" @onclick="PrintReport">
+                        <i class="bi bi-printer"></i> Drukuj
+                    </button>
+                </div>
+            </div>
+            <div class="card-body">
+                <!-- Report Metadata -->
+                <div class="row mb-4">
+                    <div class="col-md-6">
+                        <table class="table table-sm table-borderless">
+                            <tr>
+                                <td><strong>Data generowania:</strong></td>
+                                <td>@generatedReport.GeneratedDate.ToString("dd MMMM yyyy, HH:mm", new
+                                                                    System.Globalization.CultureInfo("pl-PL"))</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Okres raportu:</strong></td>
+                            <td>@startDate?.ToString("dd/MM/yyyy") - @endDate?.ToString("dd/MM/yyyy")</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Typ raportu:</strong></td>
+                            <td>@GetReportTypeDisplayName(selectedReportType)</td>
+                        </tr>
+                    </table>
+                </div>
+                <div class="col-md-6">
+                    <table class="table table-sm table-borderless">
+                        <tr>
+                            <td><strong>Liczba rekordów:</strong></td>
+                            <td>@generatedReport.RecordCount</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Status:</strong></td>
+                            <td><span class="badge bg-success">Gotowy</span></td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+
+                <!-- Report Content -->
+                <div class="report-content">
+                @if (selectedReportType == "employee")
+                    {
+                        @RenderEmployeeReport()
+                    }
+                    else if (selectedReportType == "project")
+                    {
+                        @RenderProjectReport()
+                    }
+                    else if (selectedReportType == "salary")
+                    {
+                        @RenderSalaryReport()
+                    }
+                    else if (selectedReportType == "performance")
+                    {
+                        @RenderPerformanceReport()
+                    }
+                    else if (selectedReportType == "department")
+                    {
+                        @RenderDepartmentReport()
+                    }
+                </div>
+            </div>
+        </div>
+    }
+
+    <!-- Previous Reports -->
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header coffee-header">
+                    <h5 class="mb-0">📁 Historia Raportów</h5>
+                </div>
+                <div class="card-body">
+                    @if (previousReports?.Any() == true)
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Tytuł Raportu</th>
+                                        <th>Typ</th>
+                                        <th>Data Generowania</th>
+                                        <th>Okres</th>
+                                        <th>Rozmiar</th>
+                                        <th>Akcje</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var report in previousReports.Take(10))
+                                    {
+                                        <tr>
+                                            <td>
+                                                <strong>@report.Title</strong>
+                                                <br />
+                                                <small class="text-muted">@report.Description</small>
+                                            </td>
+                                            <td>
+                                                <span
+                                                    class="badge bg-secondary">@GetReportTypeDisplayName(report.ReportType)</span>
+                                            </td>
+                                            <td>@report.GeneratedDate.ToString("dd/MM/yyyy HH:mm")</td>
+                                            <td>
+                                                @if (report.StartDate.HasValue && report.EndDate.HasValue)
+                                                {
+                                                    <span>@report.StartDate.Value.ToString("dd/MM/yyyy") -
+                                                        @report.EndDate.Value.ToString("dd/MM/yyyy")</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="text-muted">-</span>
+                                                }
+                                            </td>
+                                            <td>@report.RecordCount rekordów</td>
+                                            <td>
+                                                <div class="btn-group" role="group">
+                                                    <button class="btn btn-sm btn-outline-primary"
+                                                        @onclick="() => ViewReport(report)">
+                                                        <i class="bi bi-eye"></i>
+                                                    </button>
+                                                    <button class="btn btn-sm btn-outline-success"
+                                                        @onclick="() => DownloadReport(report)">
+                                                        <i class="bi bi-download"></i>
+                                                    </button>
+                                                    <button class="btn btn-sm btn-outline-danger"
+                                                        @onclick="() => DeleteReport(report)">
+                                                        <i class="bi bi-trash"></i>
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="text-center py-4">
+                            <i class="bi bi-folder display-1 text-muted"></i>
+                            <h4 class="text-muted mt-3">Brak zapisanych raportów</h4>
+                            <p class="text-muted">Wygenerowane raporty będą wyświetlane tutaj.</p>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .report-content {
+        background-color: #fafafa;
+        padding: 20px;
+        border-radius: 8px;
+        border: 1px solid #e0e0e0;
+    }
+
+    .stat-item {
+        padding: 10px;
+        border-radius: 8px;
+        background-color: var(--coffee-cream);
+    }
+
+    .report-table {
+        font-size: 0.9rem;
+    }
+
+    .report-summary {
+        background-color: white;
+        padding: 15px;
+        border-radius: 6px;
+        margin-bottom: 20px;
+        border-left: 4px solid var(--coffee-primary);
+    }
+</style>
+
+@code {
+    private List<Employee>? employees;
+    private List<Project>? projects;
+    private List<GeneratedReport>? previousReports;
+
+    private string selectedReportType = "";
+    private DateTime? startDate = DateTime.Today.AddMonths(-1);
+    private DateTime? endDate = DateTime.Today;
+    private bool loading = false;
+
+    private GeneratedReport? generatedReport;
+    private int totalReports = 0;
+    private int reportsThisMonth = 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+        LoadPreviousReports();
+        CalculateStats();
+    }
+
+    private async Task LoadData()
+    {
+        try
+        {
+            employees = await EmployeeService.GetEmployeesAsync();
+            projects = await ProjectService.GetProjectsAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading data: {ex.Message}");
+            employees = new List<Employee>();
+            projects = new List<Project>();
+        }
+    }
+
+    private void LoadPreviousReports()
+    {
+        // Mock data - in real app would load from database
+        previousReports = new List<GeneratedReport>
+{
+new() { Title = "Miesięczny Raport Pracowników", ReportType = "employee",
+GeneratedDate = DateTime.Now.AddDays(-2), RecordCount = 45,
+Description = "Szczegółowa analiza wszystkich pracowników",
+StartDate = DateTime.Today.AddMonths(-1), EndDate = DateTime.Today },
+new() { Title = "Analiza Projektów Q3", ReportType = "project",
+GeneratedDate = DateTime.Now.AddDays(-5), RecordCount = 12,
+Description = "Raport wydajności projektów za trzeci kwartał" },
+new() { Title = "Raport Wynagrodzeń", ReportType = "salary",
+GeneratedDate = DateTime.Now.AddDays(-10), RecordCount = 45,
+Description = "Analiza struktury wynagrodzeń w firmie" }
+};
+    }
+
+    private void CalculateStats()
+    {
+        if (previousReports != null)
+        {
+            totalReports = previousReports.Count;
+            reportsThisMonth = previousReports.Count(r => r.GeneratedDate.Month == DateTime.Now.Month);
+        }
+    }
+
+    private async Task GenerateReport()
+    {
+        loading = true;
+        await Task.Delay(2000); // Simulate report generation
+
+        generatedReport = new GeneratedReport
+        {
+            Title = GetReportTitle(selectedReportType),
+            ReportType = selectedReportType,
+            GeneratedDate = DateTime.Now,
+            StartDate = startDate,
+            EndDate = endDate,
+            RecordCount = GetRecordCount(selectedReportType),
+            Description = GetReportDescription(selectedReportType)
+        };
+
+        loading = false;
+    }
+
+    private string GetReportTitle(string reportType)
+    {
+        return reportType switch
+        {
+            "employee" => "Raport Pracowników",
+            "project" => "Raport Projektów",
+            "salary" => "Analiza Wynagrodzeń",
+            "performance" => "Raport Wydajności",
+            "department" => "Analiza Działów",
+            _ => "Raport Niestandardowy"
+        };
+    }
+
+    private string GetReportDescription(string reportType)
+    {
+        return reportType switch
+        {
+            "employee" => "Szczegółowy przegląd wszystkich pracowników i ich danych",
+            "project" => "Analiza statusu i wydajności projektów",
+            "salary" => "Kompleksowa analiza struktury wynagrodzeń",
+            "performance" => "Ocena wydajności zespołów i projektów",
+            "department" => "Statystyki i analiza działów organizacyjnych",
+            _ => "Raport wygenerowany na żądanie"
+        };
+    }
+
+    private int GetRecordCount(string reportType)
+    {
+        return reportType switch
+        {
+            "employee" => employees?.Count ?? 0,
+            "project" => projects?.Count ?? 0,
+            "salary" => employees?.Count ?? 0,
+            "performance" => (employees?.Count ?? 0) + (projects?.Count ?? 0),
+            "department" => employees?.GroupBy(e => e.Department).Count() ?? 0,
+            _ => 0
+        };
+    }
+
+    private string GetReportTypeDisplayName(string reportType)
+    {
+        return reportType switch
+        {
+            "employee" => "Pracownicy",
+            "project" => "Projekty",
+            "salary" => "Wynagrodzenia",
+            "performance" => "Wydajność",
+            "department" => "Działy",
+            _ => "Inny"
+        };
+    }
+
+    private RenderFragment RenderEmployeeReport()
+    {
+        return @<div>
+            <div class="report-summary">
+                <h6>Podsumowanie Raportu Pracowników</h6>
+                <p>Łączna liczba pracowników: <strong>@(employees?.Count ?? 0)</strong></p>
+                <p>Średnie wynagrodzenie: <strong>@((employees?.Average(e => e.Salary) ?? 0).ToString("C", new
+                                        System.Globalization.CultureInfo("pl-PL")))</strong></p>
+            </div>
+
+        @if (employees?.Any() == true)
+        {
+                <table class="table table-striped report-table">
+                    <thead>
+                        <tr>
+                            <th>Imię i Nazwisko</th>
+                            <th>Dział</th>
+                            <th>Stanowisko</th>
+                            <th>Email</th>
+                            <th>Data Zatrudnienia</th>
+                            <th>Wynagrodzenie</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var employee in employees)
+                        {
+                            <tr>
+                                <td>@employee.FirstName @employee.LastName</td>
+                                <td>@GetDepartmentDisplayName(employee.Department)</td>
+                                <td>@GetPositionDisplayName(employee.Position)</td>
+                                <td>@employee.Email</td>
+                                <td>@employee.HireDate.ToString("dd/MM/yyyy")</td>
+                                <td>@employee.Salary.ToString("C", new System.Globalization.CultureInfo("pl-PL"))</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+        }
+        </div>;
+    }
+
+    private RenderFragment RenderProjectReport()
+    {
+        return @<div>
+            <div class="report-summary">
+                <h6>Podsumowanie Raportu Projektów</h6>
+                <p>Łączna liczba projektów: <strong>@(projects?.Count ?? 0)</strong></p>
+                <p>Aktywne projekty: <strong>@(projects?.Count(p => p.Status == ProjectStatus.InProgress) ?? 0)</strong></p>
+                <p>Łączny budżet: <strong>@((projects?.Sum(p => p.Budget) ?? 0).ToString("C", new
+                                        System.Globalization.CultureInfo("pl-PL")))</strong></p>
+            </div>
+
+        @if (projects?.Any() == true)
+        {
+                <table class="table table-striped report-table">
+                    <thead>
+                        <tr>
+                            <th>Nazwa Projektu</th>
+                            <th>Klient</th>
+                            <th>Status</th>
+                            <th>Budżet</th>
+                            <th>Data Rozpoczęcia</th>
+                            <th>Data Zakończenia</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var project in projects)
+                        {
+                            <tr>
+                                <td>@project.Name</td>
+                                <td>@project.ClientName</td>
+                                <td><span
+                                        class="badge @GetStatusBadgeClass(project.Status)">@GetStatusDisplayName(project.Status)</span>
+                                </td>
+                                <td>@project.Budget.ToString("C", new System.Globalization.CultureInfo("pl-PL"))</td>
+                                <td>@project.StartDate.ToString("dd/MM/yyyy")</td>
+                                <td>@(project.Deadline != default ? project.Deadline.ToString("dd/MM/yyyy") : "-")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+        }
+        </div>;
+    }
+
+    private RenderFragment RenderSalaryReport()
+    {
+        var salaryStats = employees?.GroupBy(e => e.Department)
+        .Select(g => new
+        {
+            Department = g.Key,
+            Count = g.Count(),
+            Average = g.Average(e => e.Salary),
+            Min = g.Min(e => e.Salary),
+            Max = g.Max(e => e.Salary),
+            Total = g.Sum(e => e.Salary)
+        }).ToList();
+
+        return @<div>
+            <div class="report-summary">
+                <h6>Analiza Wynagrodzeń według Działów</h6>
+                <p>Całkowity koszt wynagrodzeń: <strong>@((employees?.Sum(e => e.Salary) ?? 0).ToString("C", new
+                                        System.Globalization.CultureInfo("pl-PL")))</strong></p>
+            </div>
+
+        @if (salaryStats?.Any() == true)
+        {
+                <table class="table table-striped report-table">
+                    <thead>
+                        <tr>
+                            <th>Dział</th>
+                            <th>Liczba Pracowników</th>
+                            <th>Średnia Pensja</th>
+                            <th>Min - Max</th>
+                            <th>Całkowity Koszt</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var stat in salaryStats)
+                        {
+                            <tr>
+                                <td>@GetDepartmentDisplayName(stat.Department)</td>
+                                <td>@stat.Count</td>
+                                <td>@stat.Average.ToString("C", new System.Globalization.CultureInfo("pl-PL"))</td>
+                                <td>@stat.Min.ToString("C", new System.Globalization.CultureInfo("pl-PL")) - @stat.Max.ToString("C", new
+                                                        System.Globalization.CultureInfo("pl-PL"))</td>
+                <td>@stat.Total.ToString("C", new System.Globalization.CultureInfo("pl-PL"))</td>
+            </tr>
+                        }
+                    </tbody>
+                </table>
+        }
+        </div>;
+    }
+
+    private RenderFragment RenderPerformanceReport()
+    {
+        return @<div>
+            <div class="report-summary">
+                <h6>Raport Wydajności</h6>
+                <p>Ten raport zawiera metryki wydajności dla zespołów i projektów.</p>
+            </div>
+            <p class="text-muted">Funkcjonalność raportu wydajności będzie dostępna po integracji z systemem śledzenia czasu
+                pracy.</p>
+        </div>;
+    }
+
+    private RenderFragment RenderDepartmentReport()
+    {
+        var deptStats = employees?.GroupBy(e => e.Department)
+        .Select(g => new
+        {
+            Department = g.Key,
+            Count = g.Count(),
+            AverageSalary = g.Average(e => e.Salary)
+        }).ToList();
+
+        return @<div>
+            <div class="report-summary">
+                <h6>Analiza Działów</h6>
+                <p>Przegląd organizacji według działów i ich charakterystyk.</p>
+            </div>
+
+        @if (deptStats?.Any() == true)
+        {
+                <table class="table table-striped report-table">
+                    <thead>
+                        <tr>
+                            <th>Dział</th>
+                            <th>Liczba Pracowników</th>
+                            <th>Procent Organizacji</th>
+                            <th>Średnia Pensja</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var stat in deptStats)
+                        {
+                            <tr>
+                                <td>@GetDepartmentDisplayName(stat.Department)</td>
+                                <td>@stat.Count</td>
+                                <td>@(((double)stat.Count / (employees?.Count ?? 1) * 100).ToString("F1"))%</td>
+                                <td>@stat.AverageSalary.ToString("C", new System.Globalization.CultureInfo("pl-PL"))</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+        }
+        </div>;
+    }
+
+    // Helper methods
+    private string GetDepartmentDisplayName(Department department)
+    {
+        return department switch
+        {
+            Department.IT => "Informatyka",
+            Department.HR => "Zasoby Ludzkie",
+            Department.Finance => "Finanse",
+            Department.Marketing => "Marketing",
+            Department.Sales => "Sprzedaż",
+            Department.Operations => "Operacje",
+            _ => department.ToString()
+        };
+    }
+
+    private string GetPositionDisplayName(Position position)
+    {
+        return position switch
+        {
+            Position.Manager => "Manager",
+            Position.SeniorDeveloper => "Senior Developer",
+            Position.Developer => "Developer",
+            Position.JuniorDeveloper => "Junior Developer",
+            Position.QAEngineer => "QA Engineer",
+            Position.ProjectManager => "Project Manager",
+            Position.BusinessAnalyst => "Business Analyst",
+            Position.DevOpsEngineer => "DevOps Engineer",
+            Position.UIUXDesigner => "UI/UX Designer",
+            Position.SalesRepresentative => "Sales Representative",
+            Position.HRSpecialist => "HR Specialist",
+            Position.AccountManager => "Account Manager",
+            Position.DataAnalyst => "Data Analyst",
+            Position.SystemAdmin => "System Admin",
+            Position.TechnicalWriter => "Technical Writer",
+            _ => position.ToString()
+        };
+    }
+
+    private string GetStatusDisplayName(ProjectStatus status)
+    {
+        return status switch
+        {
+            ProjectStatus.Planning => "Planowanie",
+            ProjectStatus.InProgress => "Aktywny",
+            ProjectStatus.OnHold => "Wstrzymany",
+            ProjectStatus.Completed => "Zakończony",
+            ProjectStatus.Cancelled => "Anulowany",
+            _ => status.ToString()
+        };
+    }
+
+    private string GetStatusBadgeClass(ProjectStatus status)
+    {
+        return status switch
+        {
+            ProjectStatus.Planning => "bg-warning text-dark",
+            ProjectStatus.InProgress => "bg-success",
+            ProjectStatus.OnHold => "bg-secondary",
+            ProjectStatus.Completed => "bg-info",
+            ProjectStatus.Cancelled => "bg-danger",
+            _ => "bg-secondary"
+        };
+    }
+
+    // Export methods (would be implemented with actual export libraries)
+    private void ExportToPdf() => Console.WriteLine("Exporting to PDF...");
+    private void ExportToExcel() => Console.WriteLine("Exporting to Excel...");
+    private void PrintReport() => Console.WriteLine("Printing report...");
+    private void ViewReport(GeneratedReport report) => Console.WriteLine($"Viewing report: {report.Title}");
+    private void DownloadReport(GeneratedReport report) => Console.WriteLine($"Downloading report: {report.Title}");
+    private void DeleteReport(GeneratedReport report) => Console.WriteLine($"Deleting report: {report.Title}");
+
+    public class GeneratedReport
+    {
+        public string Title { get; set; } = "";
+        public string ReportType { get; set; } = "";
+        public string Description { get; set; } = "";
+        public DateTime GeneratedDate { get; set; }
+        public DateTime? StartDate { get; set; }
+        public DateTime? EndDate { get; set; }
+        public int RecordCount { get; set; }
+    }
+}

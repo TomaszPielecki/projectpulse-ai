@@ -1,0 +1,377 @@
+@page "/"
+@inject IProjectService ProjectService
+@inject IEmployeeService EmployeeService
+@inject NavigationManager Navigation
+
+<div class="coffee-container fade-in">
+    <div class="page-header">
+        <h1 class="page-title">Panel administracyjny</h1>
+        <p class="page-description">Przegląd stanu pracowników, projektów i kluczowych wskaźników.</p>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="coffee-card slide-in" style="animation-delay: 0.1s">
+        <h4 class="card-title">Szybkie akcje</h4>
+        <div class="quick-actions">
+            <button class="action-btn" @onclick="NavigateToCreateEmployee">
+                <div class="action-icon">👤</div>
+                <span>Dodaj pracownika</span>
+            </button>
+            <button class="action-btn" @onclick="NavigateToCreateProject">
+                <div class="action-icon">📋</div>
+                <span>Nowy projekt</span>
+            </button>
+            <button class="action-btn" @onclick="NavigateToAnalytics">
+                <div class="action-icon">📊</div>
+                <span>Analityka</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="row">
+        <div class="col-md-3">
+            <div class="coffee-card stats-card slide-in" style="animation-delay: 0.2s">
+                <div class="stats-icon employees-icon">👥</div>
+                <div class="stats-content">
+                    <h3>@totalEmployees</h3>
+                    <p>Pracowników</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="coffee-card stats-card slide-in" style="animation-delay: 0.3s">
+                <div class="stats-icon projects-icon">🚀</div>
+                <div class="stats-content">
+                    <h3>@totalProjects</h3>
+                    <p>Projektów</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="coffee-card stats-card slide-in" style="animation-delay: 0.4s">
+                <div class="stats-icon active-icon">⚡</div>
+                <div class="stats-content">
+                    <h3>@activeProjects</h3>
+                    <p>Aktywnych</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="coffee-card stats-card slide-in" style="animation-delay: 0.5s">
+                <div class="stats-icon budget-icon">💰</div>
+                <div class="stats-content">
+                    <h3>@(totalBudget?.ToString("C0", new System.Globalization.CultureInfo("pl-PL")) ?? "0 zł")</h3>
+                    <p>Budżet Total</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Activity -->
+    <div class="row mt-4">
+        <div class="col-md-6">
+            <div class="coffee-card slide-in" style="animation-delay: 0.6s">
+                <h4 class="card-title">📋 Najnowsze Projekty</h4>
+                <div class="activity-list">
+                    @if (recentProjects.Any())
+                    {
+                        @foreach (var project in recentProjects.Take(5))
+                        {
+                            <div class="activity-item">
+                                <div class="activity-content">
+                                    <h6>@project.Name</h6>
+                                    <p class="text-muted">@project.Description</p>
+                                    <span class="status-badge status-@project.Status.ToString().ToLower()">
+                                        @GetProjectStatusDisplayName(project.Status)
+                                    </span>
+                                </div>
+                                <div class="activity-actions">
+                                    <button class="btn-coffee-sm" @onclick="() => NavigateToProject(project.Id)">
+                                        👁️ Zobacz
+                                    </button>
+                                </div>
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        <p class="text-muted">Brak projektów do wyświetlenia</p>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="coffee-card slide-in" style="animation-delay: 0.7s">
+                <h4 class="card-title">👥 Najnowsi Pracownicy</h4>
+                <div class="activity-list">
+                    @if (recentEmployees.Any())
+                    {
+                        @foreach (var employee in recentEmployees.OrderByDescending(e => e.HireDate).Take(5))
+                        {
+                            <div class="activity-item">
+                                <div class="activity-content">
+                                    <h6>@employee.FirstName @employee.LastName</h6>
+                                    <p class="text-muted">@GetPositionDisplayName(employee.Position) - @GetDepartmentDisplayName(employee.Department)</p>
+                                    <small class="text-info">Zatrudniony: @employee.HireDate.ToString("dd/MM/yyyy")</small>
+                                </div>
+                                <div class="activity-actions">
+                                    <button class="btn-coffee-sm" @onclick="() => NavigateToEmployee(employee.Id)">
+                                        👁️ Zobacz
+                                    </button>
+                                </div>
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        <p class="text-muted">Brak pracowników do wyświetlenia</p>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .quick-actions {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: var(--space-md);
+        margin-top: var(--space-md);
+    }
+
+    .action-btn {
+        background: linear-gradient(135deg, var(--coffee-accent) 0%, #CD853F 100%);
+        border: none;
+        border-radius: var(--radius-lg);
+        padding: var(--space-lg);
+        color: white;
+        font-weight: var(--font-weight-medium);
+        cursor: pointer;
+        transition: all 0.3s ease;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: var(--space-sm);
+        min-height: 100px;
+    }
+
+    .action-btn:hover {
+        transform: translateY(-3px);
+        box-shadow: var(--shadow-lg);
+        background: linear-gradient(135deg, #CD853F 0%, var(--coffee-accent) 100%);
+    }
+
+    .action-icon {
+        font-size: 2rem;
+    }
+
+    .stats-card {
+        display: flex;
+        align-items: center;
+        padding: var(--space-xl);
+        transition: all 0.3s ease;
+        min-height: 120px;
+    }
+
+    .stats-card:hover {
+        transform: translateY(-5px);
+        box-shadow: var(--shadow-lg);
+    }
+
+    .stats-icon {
+        font-size: 3rem;
+        margin-right: var(--space-lg);
+        padding: var(--space-md);
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 80px;
+        height: 80px;
+    }
+
+    .employees-icon { background: rgba(52, 152, 219, 0.1); }
+    .projects-icon { background: rgba(46, 204, 113, 0.1); }
+    .active-icon { background: rgba(155, 89, 182, 0.1); }
+    .budget-icon { background: rgba(241, 196, 15, 0.1); }
+
+    .stats-content h3 {
+        font-size: 2.5rem;
+        font-weight: var(--font-weight-bold);
+        color: var(--coffee-dark);
+        margin: 0;
+    }
+
+    .stats-content p {
+        color: var(--coffee-medium);
+        margin: 0;
+        font-size: 1rem;
+    }
+
+    .activity-list {
+        max-height: 400px;
+        overflow-y: auto;
+    }
+
+    .activity-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: var(--space-md);
+        border-bottom: 1px solid rgba(210, 180, 140, 0.2);
+        transition: all 0.3s ease;
+    }
+
+    .activity-item:hover {
+        background: rgba(210, 180, 140, 0.1);
+        border-radius: var(--radius-md);
+    }
+
+    .activity-content h6 {
+        margin: 0 0 var(--space-sm) 0;
+        color: var(--coffee-dark);
+        font-weight: var(--font-weight-medium);
+    }
+
+    .activity-content p {
+        margin: 0;
+        font-size: 0.9rem;
+    }
+
+    .status-badge {
+        display: inline-block;
+        padding: 0.25rem 0.75rem;
+        border-radius: var(--radius-full);
+        font-size: 0.75rem;
+        font-weight: var(--font-weight-medium);
+        text-transform: uppercase;
+        margin-top: var(--space-sm);
+    }
+
+    .status-planning { background: rgba(52, 152, 219, 0.2); color: #3498db; }
+    .status-inprogress { background: rgba(46, 204, 113, 0.2); color: #2ecc71; }
+    .status-onhold { background: rgba(241, 196, 15, 0.2); color: #f1c40f; }
+    .status-completed { background: rgba(39, 174, 96, 0.2); color: #27ae60; }
+    .status-cancelled { background: rgba(231, 76, 60, 0.2); color: #e74c3c; }
+
+    .btn-coffee-sm {
+        background: var(--coffee-accent);
+        color: white;
+        border: none;
+        border-radius: var(--radius-md);
+        padding: 0.5rem 1rem;
+        font-size: 0.875rem;
+        cursor: pointer;
+        transition: all 0.3s ease;
+    }
+
+    .btn-coffee-sm:hover {
+        background: var(--coffee-dark);
+        transform: translateY(-1px);
+    }
+</style>
+
+@code {
+    private List<Models.Project> recentProjects = new();
+    private List<Models.Employee> recentEmployees = new();
+    private int totalEmployees = 0;
+    private int totalProjects = 0;
+    private int activeProjects = 0;
+    private decimal? totalBudget = 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDashboardData();
+    }
+
+    private async Task LoadDashboardData()
+    {
+        try
+        {
+            // Load employees
+            recentEmployees = await EmployeeService.GetEmployeesAsync();
+            totalEmployees = recentEmployees.Count;
+
+            // Load projects
+            recentProjects = await ProjectService.GetProjectsAsync();
+            totalProjects = recentProjects.Count;
+            activeProjects = recentProjects.Count(p => p.Status == Models.ProjectStatus.InProgress);
+            totalBudget = recentProjects.Sum(p => p.Budget);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading dashboard data: {ex.Message}");
+        }
+    }
+
+    private string GetProjectStatusDisplayName(Models.ProjectStatus status)
+    {
+        return status switch
+        {
+            Models.ProjectStatus.Planning => "Planowanie",
+            Models.ProjectStatus.InProgress => "W trakcie",
+            Models.ProjectStatus.OnHold => "Wstrzymany",
+            Models.ProjectStatus.Completed => "Zakończony",
+            Models.ProjectStatus.Cancelled => "Anulowany",
+            _ => status.ToString()
+        };
+    }
+
+    private string GetPositionDisplayName(Models.Position position)
+    {
+        return position switch
+        {
+            Models.Position.JuniorDeveloper => "Junior Developer",
+            Models.Position.Developer => "Developer",
+            Models.Position.SeniorDeveloper => "Senior Developer",
+            Models.Position.ProjectManager => "Project Manager",
+            Models.Position.Manager => "Manager",
+            Models.Position.SalesRepresentative => "Przedstawiciel Handlowy",
+            _ => position.ToString()
+        };
+    }
+
+    private string GetDepartmentDisplayName(Models.Department department)
+    {
+        return department switch
+        {
+            Models.Department.IT => "IT",
+            Models.Department.HR => "HR",
+            Models.Department.Finance => "Finanse",
+            Models.Department.Marketing => "Marketing",
+            Models.Department.Sales => "Sprzedaż",
+            _ => department.ToString()
+        };
+    }
+
+    private void NavigateToCreateEmployee()
+    {
+        Navigation.NavigateTo("/employees/create");
+    }
+
+    private void NavigateToCreateProject()
+    {
+        Navigation.NavigateTo("/projects/create");
+    }
+
+    private void NavigateToAnalytics()
+    {
+        Navigation.NavigateTo("/analytics");
+    }
+
+    private void NavigateToProject(int projectId)
+    {
+        Navigation.NavigateTo($"/projects/{projectId}");
+    }
+
+    private void NavigateToEmployee(int employeeId)
+    {
+        Navigation.NavigateTo($"/employees/{employeeId}");
+    }
+}

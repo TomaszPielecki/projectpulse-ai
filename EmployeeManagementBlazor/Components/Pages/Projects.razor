@@ -1,0 +1,481 @@
+@page "/projects"
+@using EmployeeManagementBlazor.Models
+@using EmployeeManagementBlazor.Services
+@inject IProjectService ProjectService
+@inject IEmployeeService EmployeeService
+@rendermode InteractiveServer
+
+<PageTitle>Projekty - HR Manager</PageTitle>
+
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col">
+            <h1 class="page-title">🚀 Zarządzanie Projektami</h1>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item"><a href="/">Dashboard</a></li>
+                    <li class="breadcrumb-item active">Projekty</li>
+                </ol>
+            </nav>
+        </div>
+    </div>
+
+    <!-- Action Bar -->
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                <input type="text" class="form-control" placeholder="Wyszukaj projekt..." @bind="searchTerm"
+                    @oninput="OnSearchChanged" />
+            </div>
+        </div>
+        <div class="col-md-6 text-end">
+            <button class="btn btn-primary" @onclick="ShowAddModal">
+                <i class="bi bi-plus-circle"></i> Dodaj Projekt
+            </button>
+        </div>
+    </div>
+
+    <!-- Project Stats Cards -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="stats-card">
+                <div class="stats-card-body">
+                    <div class="stats-icon bg-success">
+                        <i class="bi bi-check-circle"></i>
+                    </div>
+                    <div class="stats-content">
+                        <h3>@activeProjectsCount</h3>
+                        <p>Aktywne Projekty</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stats-card">
+                <div class="stats-card-body">
+                    <div class="stats-icon bg-warning">
+                        <i class="bi bi-clock"></i>
+                    </div>
+                    <div class="stats-content">
+                        <h3>@pendingProjectsCount</h3>
+                        <p>W Planowaniu</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stats-card">
+                <div class="stats-card-body">
+                    <div class="stats-icon bg-info">
+                        <i class="bi bi-graph-up"></i>
+                    </div>
+                    <div class="stats-content">
+                        <h3>@completedProjectsCount</h3>
+                        <p>Zakończone</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stats-card">
+                <div class="stats-card-body">
+                    <div class="stats-icon bg-coffee">
+                        <i class="bi bi-currency-dollar"></i>
+                    </div>
+                    <div class="stats-content">
+                        <h3>@totalBudget.ToString("C", new System.Globalization.CultureInfo("pl-PL"))</h3>
+                        <p>Łączny Budżet</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Projects Table -->
+    <div class="card">
+        <div class="card-header coffee-header">
+            <h5 class="mb-0">Lista Projektów</h5>
+        </div>
+        <div class="card-body">
+            @if (loading)
+            {
+                <div class="text-center py-4">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Ładowanie...</span>
+                    </div>
+                </div>
+            }
+            else if (filteredProjects?.Any() == true)
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Nazwa Projektu</th>
+                                <th>Klient</th>
+                                <th>Kierownik</th>
+                                <th>Status</th>
+                                <th>Budżet</th>
+                                <th>Data Rozpoczęcia</th>
+                                <th>Data Zakończenia</th>
+                                <th>Akcje</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var project in filteredProjects)
+                            {
+                                <tr>
+                                    <td>
+                                        <strong>@project.Name</strong>
+                                        <br />
+                                        <small class="text-muted">@project.Description</small>
+                                    </td>
+                                    <td>@project.ClientName</td>
+                                    <td>
+                                        @if (project.ProjectManager != null)
+                                        {
+                                            <span>@project.ProjectManager.FirstName @project.ProjectManager.LastName</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">Nieprzypisany</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        <span class="badge @GetStatusBadgeClass(project.Status)">
+                                            @GetStatusDisplayName(project.Status)
+                                        </span>
+                                    </td>
+                                    <td>@project.Budget.ToString("C", new System.Globalization.CultureInfo("pl-PL"))</td>
+                                    <td>@project.StartDate.ToString("dd/MM/yyyy")</td>
+                                    <td>
+                                        @if (project.Deadline != default)
+                                        {
+                                            @project.Deadline.ToString("dd/MM/yyyy")
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">Nieustalona</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        <div class="btn-group" role="group">
+                                            <button class="btn btn-sm btn-outline-primary"
+                                                @onclick="() => ShowEditModal(project)">
+                                                <i class="bi bi-pencil"></i>
+                                            </button>
+                                            <button class="btn btn-sm btn-outline-info"
+                                                @onclick="() => ShowDetailsModal(project)">
+                                                <i class="bi bi-eye"></i>
+                                            </button>
+                                            <button class="btn btn-sm btn-outline-danger"
+                                                @onclick="() => ShowDeleteConfirmation(project)">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            else
+            {
+                <div class="text-center py-5">
+                    <i class="bi bi-briefcase display-1 text-muted"></i>
+                    <h4 class="text-muted mt-3">Brak projektów</h4>
+                    <p class="text-muted">Dodaj pierwszy projekt, aby rozpocząć zarządzanie.</p>
+                    <button class="btn btn-primary" @onclick="ShowAddModal">
+                        <i class="bi bi-plus-circle"></i> Dodaj Projekt
+                    </button>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<!-- Add/Edit Project Modal -->
+<div class="modal fade @(showModal ? "show" : "")" style="display: @(showModal ? "block" : "none")" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header coffee-header">
+                <h5 class="modal-title">@(isEditing ? "Edytuj Projekt" : "Dodaj Nowy Projekt")</h5>
+                <button type="button" class="btn-close" @onclick="HideModal"></button>
+            </div>
+            <EditForm Model="currentProject" OnValidSubmit="SaveProject">
+                <DataAnnotationsValidator />
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Nazwa Projektu *</label>
+                                <InputText class="form-control" @bind-Value="currentProject.Name" />
+                                <ValidationMessage For="() => currentProject.Name" />
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Nazwa Klienta *</label>
+                                <InputText class="form-control" @bind-Value="currentProject.ClientName" />
+                                <ValidationMessage For="() => currentProject.ClientName" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Opis</label>
+                        <InputTextArea class="form-control" rows="3" @bind-Value="currentProject.Description" />
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Kierownik Projektu</label>
+                                <InputSelect class="form-select" @bind-Value="currentProject.ProjectManagerId">
+                                    <option value="">Wybierz kierownika...</option>
+                                    @if (employees != null)
+                                    {
+                                        @foreach (var employee in employees)
+                                        {
+                                            <option value="@employee.Id">@employee.FirstName @employee.LastName</option>
+                                        }
+                                    }
+                                </InputSelect>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Status</label>
+                                <InputSelect class="form-select" @bind-Value="currentProject.Status">
+                                    @foreach (var status in Enum.GetValues<ProjectStatus>())
+                                    {
+                                        <option value="@status">@GetStatusDisplayName(status)</option>
+                                    }
+                                </InputSelect>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label">Budżet</label>
+                                <InputNumber class="form-control" @bind-Value="currentProject.Budget" />
+                                <ValidationMessage For="() => currentProject.Budget" />
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label">Data Rozpoczęcia</label>
+                                <InputDate class="form-control" @bind-Value="currentProject.StartDate" />
+                                <ValidationMessage For="() => currentProject.StartDate" />
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label">Termin Zakończenia</label>
+                                <InputDate class="form-control" @bind-Value="currentProject.Deadline" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @onclick="HideModal">Anuluj</button>
+                    <button type="submit" class="btn btn-primary">
+                        @(isEditing ? "Zaktualizuj" : "Dodaj") Projekt
+                    </button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+</div>
+
+@if (showModal)
+{
+    <div class="modal-backdrop fade show"></div>
+}
+
+@code {
+    private List<Project>? projects;
+    private List<Project>? filteredProjects;
+    private List<Employee>? employees;
+    private Project currentProject = new();
+    private string searchTerm = "";
+    private bool loading = true;
+    private bool showModal = false;
+    private bool isEditing = false;
+
+    // Stats
+    private int activeProjectsCount = 0;
+    private int pendingProjectsCount = 0;
+    private int completedProjectsCount = 0;
+    private decimal totalBudget = 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadProjects();
+        await LoadEmployees();
+        UpdateStats();
+    }
+
+    private async Task LoadProjects()
+    {
+        try
+        {
+            loading = true;
+            projects = await ProjectService.GetProjectsAsync();
+            filteredProjects = projects;
+        }
+        catch (Exception ex)
+        {
+            // Handle error - could add toast notification
+            Console.WriteLine($"Error loading projects: {ex.Message}");
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private async Task LoadEmployees()
+    {
+        try
+        {
+            employees = await EmployeeService.GetEmployeesAsync();
+        }
+        catch (Exception ex)
+        {
+            // Handle error
+            Console.WriteLine($"Error loading employees: {ex.Message}");
+        }
+    }
+
+    private void UpdateStats()
+    {
+        if (projects != null)
+        {
+            activeProjectsCount = projects.Count(p => p.Status == ProjectStatus.InProgress);
+            pendingProjectsCount = projects.Count(p => p.Status == ProjectStatus.Planning);
+            completedProjectsCount = projects.Count(p => p.Status == ProjectStatus.Completed);
+            totalBudget = projects.Sum(p => p.Budget);
+        }
+    }
+
+    private void OnSearchChanged(ChangeEventArgs e)
+    {
+        searchTerm = e.Value?.ToString() ?? "";
+        FilterProjects();
+    }
+
+    private void FilterProjects()
+    {
+        if (projects == null) return;
+
+        if (string.IsNullOrWhiteSpace(searchTerm))
+        {
+            filteredProjects = projects;
+        }
+        else
+        {
+            filteredProjects = projects.Where(p =>
+            p.Name.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+            p.ClientName.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+            (p.Description?.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ?? false)
+            ).ToList();
+        }
+    }
+
+    private void ShowAddModal()
+    {
+        currentProject = new Project { StartDate = DateTime.Today };
+        isEditing = false;
+        showModal = true;
+    }
+
+    private void ShowEditModal(Project project)
+    {
+        currentProject = new Project
+        {
+            Id = project.Id,
+            Name = project.Name,
+            Description = project.Description,
+            ClientName = project.ClientName,
+            ProjectManagerId = project.ProjectManagerId,
+            Status = project.Status,
+            Budget = project.Budget,
+            StartDate = project.StartDate,
+            Deadline = project.Deadline
+        };
+        isEditing = true;
+        showModal = true;
+    }
+
+    private void ShowDetailsModal(Project project)
+    {
+        // Could implement details modal
+    }
+
+    private void ShowDeleteConfirmation(Project project)
+    {
+        // Could implement delete confirmation
+    }
+
+    private void HideModal()
+    {
+        showModal = false;
+        currentProject = new();
+    }
+
+    private async Task SaveProject()
+    {
+        try
+        {
+            if (isEditing)
+            {
+                await ProjectService.UpdateProjectAsync(currentProject.Id, currentProject);
+            }
+            else
+            {
+                await ProjectService.CreateProjectAsync(currentProject);
+            }
+
+            await LoadProjects();
+            UpdateStats();
+            FilterProjects();
+            HideModal();
+        }
+        catch (Exception ex)
+        {
+            // Handle error
+            Console.WriteLine($"Error saving project: {ex.Message}");
+        }
+    }
+
+    private string GetStatusBadgeClass(ProjectStatus status)
+    {
+        return status switch
+        {
+            ProjectStatus.Planning => "bg-warning text-dark",
+            ProjectStatus.InProgress => "bg-success",
+            ProjectStatus.OnHold => "bg-secondary",
+            ProjectStatus.Completed => "bg-info",
+            ProjectStatus.Cancelled => "bg-danger",
+            _ => "bg-secondary"
+        };
+    }
+
+    private string GetStatusDisplayName(ProjectStatus status)
+    {
+        return status switch
+        {
+            ProjectStatus.Planning => "Planowanie",
+            ProjectStatus.InProgress => "Aktywny",
+            ProjectStatus.OnHold => "Wstrzymany",
+            ProjectStatus.Completed => "Zakończony",
+            ProjectStatus.Cancelled => "Anulowany",
+            _ => status.ToString()
+        };
+    }
+}

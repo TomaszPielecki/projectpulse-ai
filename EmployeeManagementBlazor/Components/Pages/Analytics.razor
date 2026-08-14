@@ -1,0 +1,551 @@
+@page "/analytics"
+@using EmployeeManagementBlazor.Models
+@using EmployeeManagementBlazor.Services
+@inject IProjectService ProjectService
+@inject IEmployeeService EmployeeService
+@rendermode InteractiveServer
+
+<PageTitle>Analityka - HR Manager</PageTitle>
+
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col">
+            <h1 class="page-title">📊 Analityka i Dashboard</h1>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item"><a href="/">Dashboard</a></li>
+                    <li class="breadcrumb-item active">Analityka</li>
+                </ol>
+            </nav>
+        </div>
+    </div>
+
+    @if (loading)
+    {
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Ładowanie danych analitycznych...</span>
+            </div>
+        </div>
+    }
+    else
+    {
+        <!-- Key Performance Indicators -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="stats-card">
+                    <div class="stats-card-body">
+                        <div class="stats-icon bg-primary">
+                            <i class="bi bi-people"></i>
+                        </div>
+                        <div class="stats-content">
+                            <h3>@totalEmployees</h3>
+                            <p>Łączna Liczba Pracowników</p>
+                            <small class="text-success">
+                                <i class="bi bi-arrow-up"></i> +@newEmployeesThisMonth w tym miesiącu
+                            </small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stats-card">
+                    <div class="stats-card-body">
+                        <div class="stats-icon bg-success">
+                            <i class="bi bi-briefcase"></i>
+                        </div>
+                        <div class="stats-content">
+                            <h3>@activeProjects</h3>
+                            <p>Aktywne Projekty</p>
+                            <small class="text-info">
+                                @completedProjectsThisMonth zakończonych w tym miesiącu
+                            </small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stats-card">
+                    <div class="stats-card-body">
+                        <div class="stats-icon bg-coffee">
+                            <i class="bi bi-currency-dollar"></i>
+                        </div>
+                        <div class="stats-content">
+                            <h3>@totalBudget.ToString("C", new System.Globalization.CultureInfo("pl-PL"))</h3>
+                            <p>Łączny Budżet Projektów</p>
+                            <small class="text-warning">
+                                @utilizationRate.ToString("F1")% wykorzystania
+                            </small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stats-card">
+                    <div class="stats-card-body">
+                        <div class="stats-icon bg-info">
+                            <i class="bi bi-graph-up"></i>
+                        </div>
+                        <div class="stats-content">
+                            <h3>@averageSalary.ToString("C", new System.Globalization.CultureInfo("pl-PL"))</h3>
+                            <p>Średnia Pensja</p>
+                            <small class="text-muted">
+                                Mediana: @medianSalary.ToString("C", new System.Globalization.CultureInfo("pl-PL"))
+                            </small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Charts Row -->
+        <div class="row mb-4">
+            <!-- Department Distribution -->
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header coffee-header">
+                        <h5 class="mb-0">📈 Rozkład Pracowników według Działów</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container">
+                            @foreach (var dept in departmentStats)
+                            {
+                                <div class="progress-item mb-3">
+                                    <div class="d-flex justify-content-between">
+                                        <span class="fw-bold">@GetDepartmentDisplayName(dept.Key)</span>
+                                        <span class="text-muted">@dept.Value osób (@(((double)dept.Value * 100.0 / totalEmployees).ToString("F1"))%)</span>
+                                    </div>
+                                    <div class="progress">
+                                        <div class="progress-bar @GetDepartmentColor(dept.Key)" 
+                                             style="width: @(((double)dept.Value * 100.0 / totalEmployees).ToString("F1"))%"></div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Project Status Distribution -->
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header coffee-header">
+                        <h5 class="mb-0">🚀 Status Projektów</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container">
+                            @foreach (var status in projectStatusStats)
+                            {
+                                <div class="progress-item mb-3">
+                                    <div class="d-flex justify-content-between">
+                                        <span class="fw-bold">@GetProjectStatusDisplayName(status.Key)</span>
+                                        <span class="text-muted">@status.Value projektów</span>
+                                    </div>
+                                    <div class="progress">
+                                        <div class="progress-bar @GetProjectStatusColor(status.Key)" 
+                                             style="width: @(((double)status.Value * 100.0 / Math.Max(totalProjects, 1)).ToString("F1"))%"></div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Salary Analysis -->
+        <div class="row mb-4">
+            <div class="col-md-8">
+                <div class="card">
+                    <div class="card-header coffee-header">
+                        <h5 class="mb-0">💰 Analiza Wynagrodzeń według Działów</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-sm">
+                                <thead>
+                                    <tr>
+                                        <th>Dział</th>
+                                        <th>Liczba Pracowników</th>
+                                        <th>Średnia Pensja</th>
+                                        <th>Min - Max</th>
+                                        <th>Łączne Koszty</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var analysis in salaryAnalysis)
+                                    {
+                                        <tr>
+                                            <td><strong>@GetDepartmentDisplayName(analysis.Department)</strong></td>
+                                            <td>@analysis.EmployeeCount</td>
+                                            <td>@analysis.AverageSalary.ToString("C", new System.Globalization.CultureInfo("pl-PL"))</td>
+                                            <td>
+                                                @analysis.MinSalary.ToString("C", new System.Globalization.CultureInfo("pl-PL")) - 
+                                                @analysis.MaxSalary.ToString("C", new System.Globalization.CultureInfo("pl-PL"))
+                                            </td>
+                                            <td>@analysis.TotalCost.ToString("C", new System.Globalization.CultureInfo("pl-PL"))</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                                <tfoot>
+                                    <tr class="table-active">
+                                        <td><strong>RAZEM</strong></td>
+                                        <td><strong>@totalEmployees</strong></td>
+                                        <td><strong>@averageSalary.ToString("C", new System.Globalization.CultureInfo("pl-PL"))</strong></td>
+                                        <td>-</td>
+                                        <td><strong>@totalSalaryCost.ToString("C", new System.Globalization.CultureInfo("pl-PL"))</strong></td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-header coffee-header">
+                        <h5 class="mb-0">⏱️ Najnowsze Aktywności</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="activity-feed">
+                            @foreach (var activity in recentActivities)
+                            {
+                                <div class="activity-item">
+                                    <div class="activity-icon @activity.IconClass">
+                                        <i class="bi @activity.Icon"></i>
+                                    </div>
+                                    <div class="activity-content">
+                                        <div class="activity-title">@activity.Title</div>
+                                        <div class="activity-description">@activity.Description</div>
+                                        <div class="activity-time">@activity.TimeAgo</div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Performance Metrics -->
+        <div class="row">
+            <div class="col-md-12">
+                <div class="card">
+                    <div class="card-header coffee-header">
+                        <h5 class="mb-0">📋 Kluczowe Metryki Wydajności</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-3 text-center">
+                                <div class="metric-card">
+                                    <div class="metric-value text-success">@projectCompletionRate.ToString("F1")%</div>
+                                    <div class="metric-label">Wskaźnik Ukończenia Projektów</div>
+                                </div>
+                            </div>
+                            <div class="col-md-3 text-center">
+                                <div class="metric-card">
+                                    <div class="metric-value text-primary">@averageProjectDuration.ToString("F0")</div>
+                                    <div class="metric-label">Średni Czas Trwania Projektu (dni)</div>
+                                </div>
+                            </div>
+                            <div class="col-md-3 text-center">
+                                <div class="metric-card">
+                                    <div class="metric-value text-warning">@employeeUtilization.ToString("F1")%</div>
+                                    <div class="metric-label">Wykorzystanie Zasobów Ludzkich</div>
+                                </div>
+                            </div>
+                            <div class="col-md-3 text-center">
+                                <div class="metric-card">
+                                    <div class="metric-value text-info">@budgetEfficiency.ToString("F1")%</div>
+                                    <div class="metric-label">Efektywność Budżetowa</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<style>
+    .chart-container {
+        min-height: 300px;
+    }
+    
+    .progress-item {
+        margin-bottom: 1rem;
+    }
+    
+    .progress {
+        height: 20px;
+        background-color: var(--coffee-cream);
+    }
+    
+    .activity-feed {
+        max-height: 400px;
+        overflow-y: auto;
+    }
+    
+    .activity-item {
+        display: flex;
+        align-items: flex-start;
+        margin-bottom: 1rem;
+        padding-bottom: 1rem;
+        border-bottom: 1px solid var(--coffee-cream);
+    }
+    
+    .activity-item:last-child {
+        border-bottom: none;
+    }
+    
+    .activity-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-right: 12px;
+        color: white;
+    }
+    
+    .activity-content {
+        flex: 1;
+    }
+    
+    .activity-title {
+        font-weight: 600;
+        margin-bottom: 4px;
+    }
+    
+    .activity-description {
+        font-size: 0.9rem;
+        color: var(--bs-gray-600);
+        margin-bottom: 4px;
+    }
+    
+    .activity-time {
+        font-size: 0.8rem;
+        color: var(--bs-gray-500);
+    }
+    
+    .metric-card {
+        padding: 1rem;
+        border: 1px solid var(--coffee-cream);
+        border-radius: 8px;
+        margin-bottom: 1rem;
+    }
+    
+    .metric-value {
+        font-size: 2rem;
+        font-weight: bold;
+        margin-bottom: 0.5rem;
+    }
+    
+    .metric-label {
+        font-size: 0.9rem;
+        color: var(--bs-gray-600);
+    }
+</style>
+
+@code {
+    private List<Employee>? employees;
+    private List<Project>? projects;
+    private bool loading = true;
+
+    // KPI Variables
+    private int totalEmployees = 0;
+    private int activeProjects = 0;
+    private int newEmployeesThisMonth = 0;
+    private int completedProjectsThisMonth = 0;
+    private decimal totalBudget = 0;
+    private decimal averageSalary = 0;
+    private decimal medianSalary = 0;
+    private double utilizationRate = 0;
+    private int totalProjects = 0;
+
+    // Analytics Data
+    private Dictionary<Department, int> departmentStats = new();
+    private Dictionary<ProjectStatus, int> projectStatusStats = new();
+    private List<DepartmentSalaryAnalysis> salaryAnalysis = new();
+    private List<ActivityItem> recentActivities = new();
+    private decimal totalSalaryCost = 0;
+
+    // Performance Metrics
+    private double projectCompletionRate = 0;
+    private double averageProjectDuration = 0;
+    private double employeeUtilization = 0;
+    private double budgetEfficiency = 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+        CalculateAnalytics();
+        loading = false;
+    }
+
+    private async Task LoadData()
+    {
+        try
+        {
+            employees = await EmployeeService.GetEmployeesAsync();
+            projects = await ProjectService.GetProjectsAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading data: {ex.Message}");
+            employees = new List<Employee>();
+            projects = new List<Project>();
+        }
+    }
+
+    private void CalculateAnalytics()
+    {
+        if (employees == null || projects == null) return;
+
+        // Basic KPIs
+        totalEmployees = employees.Count;
+        activeProjects = projects.Count(p => p.Status == ProjectStatus.InProgress);
+        totalProjects = projects.Count;
+        totalBudget = projects.Sum(p => p.Budget);
+        
+        var currentMonth = DateTime.Now.Month;
+        var currentYear = DateTime.Now.Year;
+        
+        newEmployeesThisMonth = employees.Count(e => e.HireDate.Month == currentMonth && e.HireDate.Year == currentYear);
+        completedProjectsThisMonth = projects.Count(p => p.Status == ProjectStatus.Completed && 
+                                                   p.CompletionDate?.Month == currentMonth && p.CompletionDate?.Year == currentYear);
+
+        if (employees.Any())
+        {
+            averageSalary = employees.Average(e => e.Salary);
+            var sortedSalaries = employees.Select(e => e.Salary).OrderBy(s => s).ToList();
+            medianSalary = sortedSalaries[sortedSalaries.Count / 2];
+            totalSalaryCost = employees.Sum(e => e.Salary);
+        }
+
+        utilizationRate = totalProjects > 0 ? (activeProjects * 100.0 / totalProjects) : 0;
+
+        // Department Statistics
+        departmentStats = employees.GroupBy(e => e.Department)
+                                 .ToDictionary(g => g.Key, g => g.Count());
+
+        // Project Status Statistics
+        projectStatusStats = projects.GroupBy(p => p.Status)
+                                   .ToDictionary(g => g.Key, g => g.Count());
+
+        // Salary Analysis by Department
+        salaryAnalysis = employees.GroupBy(e => e.Department)
+                                .Select(g => new DepartmentSalaryAnalysis
+                                {
+                                    Department = g.Key,
+                                    EmployeeCount = g.Count(),
+                                    AverageSalary = g.Average(e => e.Salary),
+                                    MinSalary = g.Min(e => e.Salary),
+                                    MaxSalary = g.Max(e => e.Salary),
+                                    TotalCost = g.Sum(e => e.Salary)
+                                }).ToList();
+
+        // Performance Metrics
+        var completedProjects = projects.Where(p => p.Status == ProjectStatus.Completed).ToList();
+        projectCompletionRate = totalProjects > 0 ? (completedProjects.Count * 100.0 / totalProjects) : 0;
+        
+        if (completedProjects.Any())
+        {
+            averageProjectDuration = completedProjects
+                .Where(p => p.CompletionDate.HasValue)
+                .Average(p => (p.CompletionDate!.Value - p.StartDate).TotalDays);
+        }
+
+        employeeUtilization = 75.5; // Mock data - would calculate based on project assignments
+        budgetEfficiency = 85.2; // Mock data - would calculate based on actual vs planned budgets
+
+        // Recent Activities (Mock data)
+        recentActivities = new List<ActivityItem>
+        {
+            new() { Title = "Nowy projekt dodany", Description = "Projekt 'Mobile App Development' został utworzony", 
+                   TimeAgo = "2 godziny temu", Icon = "bi-plus-circle", IconClass = "bg-success" },
+            new() { Title = "Pracownik zatrudniony", Description = "Anna Nowak dołączyła do działu IT", 
+                   TimeAgo = "1 dzień temu", Icon = "bi-person-plus", IconClass = "bg-primary" },
+            new() { Title = "Projekt zakończony", Description = "Projekt 'Website Redesign' został ukończony", 
+                   TimeAgo = "3 dni temu", Icon = "bi-check-circle", IconClass = "bg-info" },
+            new() { Title = "Raport wygenerowany", Description = "Miesięczny raport wydajności został utworzony", 
+                   TimeAgo = "1 tydzień temu", Icon = "bi-file-text", IconClass = "bg-warning" }
+        };
+    }
+
+    private string GetDepartmentDisplayName(Department department)
+    {
+        return department switch
+        {
+            Department.IT => "Informatyka",
+            Department.HR => "Zasoby Ludzkie",
+            Department.Finance => "Finanse",
+            Department.Marketing => "Marketing",
+            Department.Sales => "Sprzedaż",
+            Department.Operations => "Operacje",
+            _ => department.ToString()
+        };
+    }
+
+    private string GetDepartmentColor(Department department)
+    {
+        return department switch
+        {
+            Department.IT => "bg-primary",
+            Department.HR => "bg-success",
+            Department.Finance => "bg-warning",
+            Department.Marketing => "bg-info",
+            Department.Sales => "bg-danger",
+            Department.Operations => "bg-secondary",
+            _ => "bg-dark"
+        };
+    }
+
+    private string GetProjectStatusDisplayName(ProjectStatus status)
+    {
+        return status switch
+        {
+            ProjectStatus.Planning => "Planowanie",
+            ProjectStatus.InProgress => "Aktywny",
+            ProjectStatus.OnHold => "Wstrzymany",
+            ProjectStatus.Completed => "Zakończony",
+            ProjectStatus.Cancelled => "Anulowany",
+            _ => status.ToString()
+        };
+    }
+
+    private string GetProjectStatusColor(ProjectStatus status)
+    {
+        return status switch
+        {
+            ProjectStatus.Planning => "bg-warning",
+            ProjectStatus.InProgress => "bg-success",
+            ProjectStatus.OnHold => "bg-secondary",
+            ProjectStatus.Completed => "bg-info",
+            ProjectStatus.Cancelled => "bg-danger",
+            _ => "bg-dark"
+        };
+    }
+
+    public class DepartmentSalaryAnalysis
+    {
+        public Department Department { get; set; }
+        public int EmployeeCount { get; set; }
+        public decimal AverageSalary { get; set; }
+        public decimal MinSalary { get; set; }
+        public decimal MaxSalary { get; set; }
+        public decimal TotalCost { get; set; }
+    }
+
+    public class ActivityItem
+    {
+        public string Title { get; set; } = "";
+        public string Description { get; set; } = "";
+        public string TimeAgo { get; set; } = "";
+        public string Icon { get; set; } = "";
+        public string IconClass { get; set; } = "";
+    }
+}

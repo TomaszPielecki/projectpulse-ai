@@ -1,0 +1,146 @@
+@page "/projects/create"
+@inject IProjectService ProjectService
+@inject IEmployeeService EmployeeService
+@inject NavigationManager Navigation
+
+<PageTitle>Nowy projekt</PageTitle>
+
+<div class="container-fluid py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-light">
+                    <h3 class="mb-0">📋 Nowy projekt</h3>
+                </div>
+                <div class="card-body">
+                    @if (!string.IsNullOrWhiteSpace(statusMessage))
+                    {
+                        <div class="alert alert-info">@statusMessage</div>
+                    }
+
+                    @if (!managers.Any())
+                    {
+                        <div class="alert alert-warning">Najpierw dodaj co najmniej jednego pracownika, aby przypisać menedżera projektu.</div>
+                    }
+                    else
+                    {
+                        <EditForm Model="project" OnValidSubmit="HandleSubmit">
+                            <DataAnnotationsValidator />
+
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label">Nazwa projektu *</label>
+                                    <InputText @bind-Value="project.Name" class="form-control" />
+                                    <ValidationMessage For="() => project.Name" />
+                                </div>
+
+                                <div class="col-md-6">
+                                    <label class="form-label">Klient *</label>
+                                    <InputText @bind-Value="project.ClientName" class="form-control" />
+                                    <ValidationMessage For="() => project.ClientName" />
+                                </div>
+
+                                <div class="col-md-6">
+                                    <label class="form-label">Status</label>
+                                    <InputSelect @bind-Value="project.Status" class="form-select">
+                                        @foreach (var status in Enum.GetValues<ProjectStatus>())
+                                        {
+                                            <option value="@status">@status</option>
+                                        }
+                                    </InputSelect>
+                                </div>
+
+                                <div class="col-md-6">
+                                    <label class="form-label">Priorytet</label>
+                                    <InputSelect @bind-Value="project.Priority" class="form-select">
+                                        @foreach (var priority in Enum.GetValues<ProjectPriority>())
+                                        {
+                                            <option value="@priority">@priority</option>
+                                        }
+                                    </InputSelect>
+                                </div>
+
+                                <div class="col-md-6">
+                                    <label class="form-label">Budżet</label>
+                                    <InputNumber @bind-Value="project.Budget" class="form-control" />
+                                    <ValidationMessage For="() => project.Budget" />
+                                </div>
+
+                                <div class="col-md-6">
+                                    <label class="form-label">Menedżer projektu</label>
+                                    <InputSelect @bind-Value="project.ProjectManagerId" class="form-select">
+                                        @foreach (var manager in managers)
+                                        {
+                                            <option value="@manager.Id">@manager.FullName</option>
+                                        }
+                                    </InputSelect>
+                                </div>
+
+                                <div class="col-md-6">
+                                    <label class="form-label">Data rozpoczęcia</label>
+                                    <InputDate @bind-Value="project.StartDate" class="form-control" />
+                                </div>
+
+                                <div class="col-md-6">
+                                    <label class="form-label">Termin</label>
+                                    <InputDate @bind-Value="project.Deadline" class="form-control" />
+                                </div>
+
+                                <div class="col-12">
+                                    <label class="form-label">Opis</label>
+                                    <InputTextArea @bind-Value="project.Description" class="form-control" rows="4" />
+                                </div>
+                            </div>
+
+                            <div class="d-flex justify-content-end gap-2 mt-4">
+                                <button type="button" class="btn btn-secondary" @onclick="GoBack">Anuluj</button>
+                                <button type="submit" class="btn btn-primary">💾 Zapisz</button>
+                            </div>
+                        </EditForm>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private Project project = new()
+    {
+        StartDate = DateTime.Today,
+        Deadline = DateTime.Today.AddDays(30),
+        Status = ProjectStatus.Planning,
+        Priority = ProjectPriority.Medium,
+        Budget = 0m
+    };
+
+    private List<Employee> managers = new();
+    private string statusMessage = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        managers = await EmployeeService.GetAllEmployeesAsync();
+        if (managers.Any())
+        {
+            project.ProjectManagerId = managers.First().Id;
+        }
+    }
+
+    private async Task HandleSubmit()
+    {
+        try
+        {
+            await ProjectService.CreateProjectAsync(project);
+            Navigation.NavigateTo("/projects");
+        }
+        catch (Exception ex)
+        {
+            statusMessage = ex.Message;
+        }
+    }
+
+    private void GoBack()
+    {
+        Navigation.NavigateTo("/projects");
+    }
+}

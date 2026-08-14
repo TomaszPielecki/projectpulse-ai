@@ -1,0 +1,316 @@
+@page "/project-simulation"
+@using EmployeeManagementBlazor.Services
+@using EmployeeManagementBlazor.Models
+@inject ProjectSimulationService SimulationService
+@inject IJSRuntime JSRuntime
+
+<div class="coffee-container">
+    <div class="page-header">
+        <h2 class="page-title">🎲 Symulacja Projektów</h2>
+        <p class="page-description">Generuj losowe projekty i analizuj statystyki</p>
+    </div>
+
+    <div class="row">
+        <div class="col-md-6">
+            <div class="coffee-card">
+                <h4 class="card-title">🔄 Generator Projektów</h4>
+
+                <div class="form-group">
+                    <label for="projectCount">Liczba projektów do wygenerowania:</label>
+                    <input type="number" id="projectCount" @bind="projectCount" min="1" max="20" class="form-control" />
+                </div>
+
+                <div class="button-group">
+                    <button class="btn-coffee-primary" @onclick="GenerateSingleProject" disabled="@isLoading">
+                        @if (isLoading)
+                        {
+                            <span class="spinner-border spinner-border-sm" role="status"></span>
+                        }
+                        Generuj jeden projekt
+                    </button>
+
+                    <button class="btn-coffee-secondary" @onclick="GenerateMultipleProjects" disabled="@isLoading">
+                        Generuj @projectCount projektów
+                    </button>
+                </div>
+
+                @if (!string.IsNullOrEmpty(message))
+                {
+                    <div class="alert alert-info mt-3">
+                        @message
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="coffee-card">
+                <h4 class="card-title">📊 Statystyki Projektów</h4>
+
+                @if (statistics != null)
+                {
+                    <div class="stats-grid">
+                        <div class="stat-item">
+                            <span class="stat-value">@statistics["TotalProjects"]</span>
+                            <span class="stat-label">Wszystkie projekty</span>
+                        </div>
+
+                        <div class="stat-item">
+                            <span class="stat-value">@statistics["ActiveProjects"]</span>
+                            <span class="stat-label">Aktywne projekty</span>
+                        </div>
+
+                        <div class="stat-item">
+                            <span class="stat-value">@statistics["CompletedProjects"]</span>
+                            <span class="stat-label">Ukończone projekty</span>
+                        </div>
+
+                        <div class="stat-item">
+                            <span class="stat-value">@(((decimal)statistics["TotalBudget"]).ToString("C0"))</span>
+                            <span class="stat-label">Całkowity budżet</span>
+                        </div>
+                    </div>
+
+                    <button class="btn-coffee-outline mt-3" @onclick="LoadStatistics">
+                        🔄 Odśwież statystyki
+                    </button>
+                }
+                else
+                {
+                    <button class="btn-coffee-primary" @onclick="LoadStatistics">
+                        📈 Załaduj statystyki
+                    </button>
+                }
+            </div>
+        </div>
+    </div>
+
+    @if (generatedProjects.Any())
+    {
+        <div class="coffee-card mt-4">
+            <h4 class="card-title">🆕 Ostatnio wygenerowane projekty</h4>
+
+            <div class="table-responsive">
+                <table class="coffee-table">
+                    <thead>
+                        <tr>
+                            <th>Nazwa</th>
+                            <th>Klient</th>
+                            <th>Status</th>
+                            <th>Priorytet</th>
+                            <th>Budżet</th>
+                            <th>Data rozpoczęcia</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var project in generatedProjects.TakeLast(10))
+                        {
+                            <tr>
+                                <td>@project.Name</td>
+                                <td>@project.ClientName</td>
+                                <td>
+                                    <span class="status-badge status-@project.Status.ToString().ToLower()">
+                                        @GetStatusDisplayName(project.Status)
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="priority-badge priority-@project.Priority.ToString().ToLower()">
+                                        @GetPriorityDisplayName(project.Priority)
+                                    </span>
+                                </td>
+                                <td>@project.Budget.ToString("C0")</td>
+                                <td>@project.StartDate.ToString("dd.MM.yyyy")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>
+
+<style>
+    .stats-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1rem;
+        margin-bottom: 1rem;
+    }
+
+    .stat-item {
+        text-align: center;
+        padding: 1rem;
+        background: linear-gradient(135deg, #F5F5DC 0%, #F0E68C 100%);
+        border-radius: 8px;
+        border: 1px solid #D2B48C;
+    }
+
+    .stat-value {
+        display: block;
+        font-size: 1.5rem;
+        font-weight: bold;
+        color: #8B4513;
+        margin-bottom: 0.25rem;
+    }
+
+    .stat-label {
+        font-size: 0.875rem;
+        color: #A0522D;
+    }
+
+    .button-group {
+        display: flex;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+        margin: 1rem 0;
+    }
+
+    .status-badge {
+        padding: 0.25rem 0.5rem;
+        border-radius: 12px;
+        font-size: 0.75rem;
+        font-weight: 500;
+        text-transform: uppercase;
+    }
+
+    .status-planning {
+        background-color: #e3f2fd;
+        color: #1976d2;
+    }
+
+    .status-inprogress {
+        background-color: #f3e5f5;
+        color: #7b1fa2;
+    }
+
+    .status-completed {
+        background-color: #e8f5e8;
+        color: #388e3c;
+    }
+
+    .status-onhold {
+        background-color: #fff3e0;
+        color: #f57c00;
+    }
+
+    .status-cancelled {
+        background-color: #ffebee;
+        color: #d32f2f;
+    }
+
+    .priority-badge {
+        padding: 0.25rem 0.5rem;
+        border-radius: 12px;
+        font-size: 0.75rem;
+        font-weight: 500;
+        text-transform: uppercase;
+    }
+
+    .priority-low {
+        background-color: #e8f5e8;
+        color: #388e3c;
+    }
+
+    .priority-medium {
+        background-color: #fff3e0;
+        color: #f57c00;
+    }
+
+    .priority-high {
+        background-color: #ffebee;
+        color: #d32f2f;
+    }
+</style>
+
+@code {
+    private int projectCount = 5;
+    private bool isLoading = false;
+    private string message = "";
+    private Dictionary<string, object>? statistics;
+    private List<Project> generatedProjects = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadStatistics();
+    }
+
+    private async Task GenerateSingleProject()
+    {
+        isLoading = true;
+        message = "";
+
+        try
+        {
+            var project = await SimulationService.GenerateRandomProjectAsync();
+            generatedProjects.Add(project);
+            message = $"✅ Wygenerowano projekt: {project.Name}";
+            await LoadStatistics();
+        }
+        catch (Exception ex)
+        {
+            message = $"❌ Błąd: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task GenerateMultipleProjects()
+    {
+        isLoading = true;
+        message = "";
+
+        try
+        {
+            var projects = await SimulationService.GenerateMultipleProjectsAsync(projectCount);
+            generatedProjects.AddRange(projects);
+            message = $"✅ Wygenerowano {projects.Count} projektów";
+            await LoadStatistics();
+        }
+        catch (Exception ex)
+        {
+            message = $"❌ Błąd: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task LoadStatistics()
+    {
+        try
+        {
+            statistics = await SimulationService.GetProjectStatisticsAsync();
+        }
+        catch (Exception ex)
+        {
+            message = $"❌ Błąd ładowania statystyk: {ex.Message}";
+        }
+    }
+
+    private string GetStatusDisplayName(ProjectStatus status)
+    {
+        return status switch
+        {
+            ProjectStatus.Planning => "Planowanie",
+            ProjectStatus.InProgress => "W trakcie",
+            ProjectStatus.Completed => "Ukończony",
+            ProjectStatus.OnHold => "Wstrzymany",
+            ProjectStatus.Cancelled => "Anulowany",
+            _ => status.ToString()
+        };
+    }
+
+    private string GetPriorityDisplayName(ProjectPriority priority)
+    {
+        return priority switch
+        {
+            ProjectPriority.Low => "Niski",
+            ProjectPriority.Medium => "Średni",
+            ProjectPriority.High => "Wysoki",
+            _ => priority.ToString()
+        };
+    }
+}

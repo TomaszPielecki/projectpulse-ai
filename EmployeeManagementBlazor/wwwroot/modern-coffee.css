@@ -1,0 +1,366 @@
+/* Modern Coffee Design System */
+:root {
+    /* Coffee Color Palette */
+    --coffee-dark: #3D2914;
+    --coffee-medium: #6F4E37;
+    --coffee-light: #A0522D;
+    --coffee-cream: #D2B48C;
+    --coffee-milk: #F5F5DC;
+    --coffee-accent: #CD853F;
+    
+    /* Semantic Colors */
+    --success: #28a745;
+    --warning: #ffc107;
+    --danger: #dc3545;
+    --info: #17a2b8;
+    
+    /* Spacing Scale */
+    --space-xs: 0.25rem;
+    --space-sm: 0.5rem;
+    --space-md: 1rem;
+    --space-lg: 1.5rem;
+    --space-xl: 2rem;
+    
+    /* Border Radius */
+    --radius-sm: 6px;
+    --radius-md: 12px;
+    --radius-lg: 18px;
+    
+    /* Shadows */
+    --shadow-sm: 0 2px 4px rgba(61, 41, 20, 0.1);
+    --shadow-md: 0 4px 12px rgba(61, 41, 20, 0.15);
+    --shadow-lg: 0 8px 24px rgba(61, 41, 20, 0.2);
+    
+    /* Typography */
+    --font-weight-normal: 400;
+    --font-weight-medium: 500;
+    --font-weight-bold: 700;
+}
+
+/* Global Styles */
+* {
+    box-sizing: border-box;
+}
+
+html, body {
+    font-family: 'Inter', 'Segoe UI', 'Roboto', sans-serif;
+    background: linear-gradient(135deg, #FFF8F0 0%, #F5F5DC 50%, #FAF0E6 100%);
+    color: var(--coffee-dark);
+    line-height: 1.6;
+    overflow-x: hidden;
+}
+
+/* Modern Container */
+.coffee-container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: var(--space-lg);
+    position: relative;
+}
+
+/* Glass Morphism Cards */
+.coffee-card {
+    background: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(210, 180, 140, 0.3);
+    border-radius: var(--radius-lg);
+    padding: var(--space-xl);
+    margin-bottom: var(--space-lg);
+    box-shadow: var(--shadow-lg);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    overflow: hidden;
+}
+
+.coffee-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--coffee-accent), var(--coffee-light));
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.coffee-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 12px 32px rgba(61, 41, 20, 0.25);
+}
+
+.coffee-card:hover::before {
+    opacity: 1;
+}
+
+/* Modern Typography */
+.page-header {
+    text-align: center;
+    margin-bottom: var(--space-xl);
+    position: relative;
+}
+
+.page-title {
+    font-size: 2.5rem;
+    font-weight: var(--font-weight-bold);
+    background: linear-gradient(135deg, var(--coffee-medium), var(--coffee-light));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: var(--space-sm);
+}
+
+.page-description {
+    font-size: 1.1rem;
+    color: var(--coffee-light);
+    font-weight: var(--font-weight-medium);
+}
+
+.card-title {
+    font-size: 1.3rem;
+    font-weight: var(--font-weight-bold);
+    color: var(--coffee-dark);
+    margin-bottom: var(--space-md);
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+}
+
+/* Modern Buttons */
+.btn-coffee-primary {
+    background: linear-gradient(135deg, var(--coffee-medium), var(--coffee-light));
+    border: none;
+    border-radius: var(--radius-md);
+    color: white;
+    padding: 12px 24px;
+    font-weight: var(--font-weight-medium);
+    font-size: 0.95rem;
+    cursor: pointer;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: var(--shadow-md);
+    position: relative;
+    overflow: hidden;
+}
+
+.btn-coffee-primary::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+    transition: left 0.5s;
+}
+
+.btn-coffee-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(111, 78, 55, 0.3);
+}
+
+.btn-coffee-primary:hover::before {
+    left: 100%;
+}
+
+.btn-coffee-secondary {
+    background: rgba(210, 180, 140, 0.2);
+    border: 2px solid var(--coffee-cream);
+    border-radius: var(--radius-md);
+    color: var(--coffee-medium);
+    padding: 10px 22px;
+    font-weight: var(--font-weight-medium);
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.btn-coffee-secondary:hover {
+    background: var(--coffee-cream);
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-md);
+}
+
+.btn-coffee-outline {
+    background: transparent;
+    border: 2px solid var(--coffee-accent);
+    border-radius: var(--radius-md);
+    color: var(--coffee-accent);
+    padding: 10px 22px;
+    font-weight: var(--font-weight-medium);
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.btn-coffee-outline:hover {
+    background: var(--coffee-accent);
+    color: white;
+    transform: translateY(-1px);
+}
+
+/* Modern Tables */
+.coffee-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: rgba(255, 255, 255, 0.9);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    box-shadow: var(--shadow-sm);
+}
+
+.coffee-table th {
+    background: linear-gradient(135deg, var(--coffee-cream), var(--coffee-milk));
+    color: var(--coffee-dark);
+    font-weight: var(--font-weight-bold);
+    padding: var(--space-md);
+    text-align: left;
+    font-size: 0.9rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.coffee-table td {
+    padding: var(--space-md);
+    border-bottom: 1px solid rgba(210, 180, 140, 0.2);
+    vertical-align: middle;
+}
+
+.coffee-table tr:hover {
+    background: rgba(210, 180, 140, 0.1);
+    transform: scale(1.01);
+    transition: all 0.2s ease;
+}
+
+/* Modern Forms */
+.form-control {
+    border: 2px solid rgba(210, 180, 140, 0.3);
+    border-radius: var(--radius-md);
+    padding: 12px 16px;
+    font-size: 1rem;
+    transition: all 0.3s ease;
+    background: rgba(255, 255, 255, 0.9);
+}
+
+.form-control:focus {
+    border-color: var(--coffee-accent);
+    box-shadow: 0 0 0 3px rgba(205, 133, 63, 0.1);
+    outline: none;
+}
+
+.form-group {
+    margin-bottom: var(--space-lg);
+}
+
+.form-group label {
+    font-weight: var(--font-weight-medium);
+    color: var(--coffee-dark);
+    margin-bottom: var(--space-sm);
+    display: block;
+}
+
+/* Modern Navigation */
+.modern-nav {
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid rgba(210, 180, 140, 0.3);
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+}
+
+/* Loading States */
+.spinner-border-sm {
+    width: 1rem;
+    height: 1rem;
+    margin-right: var(--space-sm);
+}
+
+/* Alerts */
+.alert {
+    border-radius: var(--radius-md);
+    border: none;
+    padding: var(--space-md) var(--space-lg);
+    margin: var(--space-md) 0;
+}
+
+.alert-info {
+    background: rgba(23, 162, 184, 0.1);
+    color: var(--info);
+    border-left: 4px solid var(--info);
+}
+
+.alert-success {
+    background: rgba(40, 167, 69, 0.1);
+    color: var(--success);
+    border-left: 4px solid var(--success);
+}
+
+.alert-warning {
+    background: rgba(255, 193, 7, 0.1);
+    color: var(--warning);
+    border-left: 4px solid var(--warning);
+}
+
+.alert-danger {
+    background: rgba(220, 53, 69, 0.1);
+    color: var(--danger);
+    border-left: 4px solid var(--danger);
+}
+
+@media (max-width: 768px) {
+    .page-title {
+        font-size: 2rem;
+    }
+    
+    .coffee-container {
+        padding: var(--space-md);
+    }
+}
+
+/* Animation Classes */
+.fade-in {
+    animation: fadeIn 0.6s ease-out;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.slide-in {
+    animation: slideIn 0.5s ease-out;
+}
+
+@keyframes slideIn {
+    from {
+        opacity: 0;
+        transform: translateX(-20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+/* Dark mode support */
+@media (prefers-color-scheme: dark) {
+    :root {
+        --coffee-dark: #F5F5DC;
+        --coffee-medium: #D2B48C;
+        --coffee-light: #CD853F;
+    }
+    
+    html, body {
+        background: linear-gradient(135deg, #2D1B12 0%, #3D2914 50%, #4A2C17 100%);
+        color: var(--coffee-milk);
+    }
+    
+    .coffee-card {
+        background: rgba(45, 27, 18, 0.85);
+        border-color: rgba(210, 180, 140, 0.2);
+    }
+}

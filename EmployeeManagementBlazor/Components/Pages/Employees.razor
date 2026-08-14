@@ -1,0 +1,441 @@
+@page "/employees"
+@inject IEmployeeService EmployeeService
+@inject IJSRuntime JSRuntime
+
+<PageTitle>Pracownicy - System Zarządzania</PageTitle>
+
+<div class="row">
+    <div class="col-12">
+        <h2>👥 Zarządzanie Pracownikami</h2>
+        <p class="text-muted">Zarządzaj pracownikami swojej organizacji</p>
+    </div>
+</div>
+
+<div class="row mt-3">
+    <div class="col-md-6">
+        <div class="input-group">
+            <input type="text" @bind="searchTerm" @onkeyup="SearchEmployees" class="form-control"
+                placeholder="Szukaj pracowników..." />
+            <button class="btn btn-outline-secondary" @onclick="SearchEmployees">
+                🔍 Szukaj
+            </button>
+        </div>
+    </div>
+    <div class="col-md-6 text-end">
+        <button class="btn btn-primary" @onclick="ShowAddModal">
+            ➕ Dodaj Pracownika
+        </button>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-12">
+        @if (!string.IsNullOrWhiteSpace(statusMessage))
+        {
+            <div class="alert @statusMessageClass">
+                @statusMessage
+            </div>
+        }
+
+        <div class="card">
+            <div class="card-header">
+                📋 Lista Pracowników (@filteredEmployees.Count)
+            </div>
+            <div class="card-body">
+                @if (isLoading)
+                {
+                    <div class="loading">☕ Ładowanie pracowników...</div>
+                }
+                else if (filteredEmployees.Any())
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Imię i Nazwisko</th>
+                                    <th>Email</th>
+                                    <th>Departament</th>
+                                    <th>Stanowisko</th>
+                                    <th>Wynagrodzenie</th>
+                                    <th>Status</th>
+                                    <th>Akcje</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var employee in filteredEmployees)
+                                {
+                                    <tr>
+                                        <td>
+                                            <strong>@employee.FullName</strong>
+                                        </td>
+                                        <td>@employee.Email</td>
+                                        <td>
+                                            <span class="badge" style="background: var(--coffee-accent);">
+                                                @GetDepartmentText(employee.Department)
+                                            </span>
+                                        </td>
+                                        <td>@GetPositionText(employee.Position)</td>
+                                        <td>@employee.Salary.ToString("C0", new System.Globalization.CultureInfo("pl-PL"))</td>
+                                        <td>
+                                            @if (employee.IsActive)
+                                            {
+                                                <span class="badge" style="background: #28a745; color: white;">Aktywny</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge" style="background: #dc3545; color: white;">Nieaktywny</span>
+                                            }
+                                        </td>
+                                        <td>
+                                            <button class="btn btn-sm btn-outline-primary me-1"
+                                                @onclick="() => EditEmployee(employee)">
+                                                ✏️
+                                            </button>
+                                            <button class="btn btn-sm btn-outline-danger"
+                                                @onclick="() => DeleteEmployee(employee.Id)">
+                                                @(employee.IsActive ? "🗑️" : "❌")
+                                            </button>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <div class="text-center p-4">
+                        <h4>🔍 Brak pracowników</h4>
+                        <p class="text-muted">Nie znaleziono pracowników spełniających kryteria wyszukiwania.</p>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Employee Modal -->
+@if (showModal)
+{
+    <div class="modal fade show" style="display: block; background: rgba(0,0,0,0.5);" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header" style="background: var(--coffee-cream);">
+                    <h5 class="modal-title">
+                        @(isEditMode ? "✏️ Edytuj Pracownika" : "➕ Dodaj Pracownika")
+                    </h5>
+                    <button type="button" class="btn-close" @onclick="CloseModal"></button>
+                </div>
+                <div class="modal-body">
+                    <EditForm Model="currentEmployee" OnValidSubmit="SaveEmployee">
+                        <DataAnnotationsValidator />
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label class="form-label">Imię *</label>
+                                    <InputText @bind-Value="currentEmployee.FirstName" class="form-control" />
+                                    <ValidationMessage For="() => currentEmployee.FirstName" />
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label class="form-label">Nazwisko *</label>
+                                    <InputText @bind-Value="currentEmployee.LastName" class="form-control" />
+                                    <ValidationMessage For="() => currentEmployee.LastName" />
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label class="form-label">Email *</label>
+                                    <InputText @bind-Value="currentEmployee.Email" class="form-control" type="email" />
+                                    <ValidationMessage For="() => currentEmployee.Email" />
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label class="form-label">Telefon</label>
+                                    <InputText @bind-Value="currentEmployee.PhoneNumber" class="form-control" />
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label class="form-label">Departament</label>
+                                    <InputSelect @bind-Value="currentEmployee.Department" class="form-control">
+                                        @foreach (var dept in Enum.GetValues<Department>())
+                                        {
+                                            <option value="@dept">@GetDepartmentText(dept)</option>
+                                        }
+                                    </InputSelect>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label class="form-label">Stanowisko</label>
+                                    <InputSelect @bind-Value="currentEmployee.Position" class="form-control">
+                                        @foreach (var pos in Enum.GetValues<Position>())
+                                        {
+                                            <option value="@pos">@GetPositionText(pos)</option>
+                                        }
+                                    </InputSelect>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label class="form-label">Typ Zatrudnienia</label>
+                                    <InputSelect @bind-Value="currentEmployee.EmploymentType" class="form-control">
+                                        @foreach (var type in Enum.GetValues<EmploymentType>())
+                                        {
+                                            <option value="@type">@GetEmploymentTypeText(type)</option>
+                                        }
+                                    </InputSelect>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label class="form-label">Wynagrodzenie (PLN)</label>
+                                    <InputNumber @bind-Value="currentEmployee.Salary" class="form-control" />
+                                    <ValidationMessage For="() => currentEmployee.Salary" />
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label class="form-label">Data Zatrudnienia</label>
+                                    <InputDate @bind-Value="currentEmployee.HireDate" class="form-control" />
+                                </div>
+                            </div>
+                            @if (isEditMode)
+                            {
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label class="form-label">Data Zwolnienia</label>
+                                        <InputDate @bind-Value="currentEmployee.TerminationDate" class="form-control" />
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                        <div class="text-end">
+                            <button type="button" class="btn btn-secondary me-2" @onclick="CloseModal">
+                                ❌ Anuluj
+                            </button>
+                            <button type="submit" class="btn btn-primary">
+                                💾 Zapisz
+                            </button>
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<Employee> employees = new();
+    private List<Employee> filteredEmployees = new();
+    private Employee currentEmployee = new();
+    private string searchTerm = "";
+    private bool isLoading = true;
+    private bool showModal = false;
+    private bool isEditMode = false;
+    private string statusMessage = "";
+    private string statusMessageClass = "alert-info";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadEmployees();
+    }
+
+    private async Task LoadEmployees()
+    {
+        isLoading = true;
+        try
+        {
+            employees = await EmployeeService.GetEmployeesAsync();
+            filteredEmployees = employees.ToList();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading employees: {ex.Message}");
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void SearchEmployees()
+    {
+        if (string.IsNullOrWhiteSpace(searchTerm))
+        {
+            filteredEmployees = employees.ToList();
+        }
+        else
+        {
+            filteredEmployees = employees.Where(e =>
+            e.FullName.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+            e.Email.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+            e.Department.ToString().Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+            e.Position.ToString().Contains(searchTerm, StringComparison.OrdinalIgnoreCase)
+            ).ToList();
+        }
+    }
+
+    private void ShowAddModal()
+    {
+        currentEmployee = new Employee { HireDate = DateTime.Now };
+        isEditMode = false;
+        ClearStatus();
+        showModal = true;
+    }
+
+    private void EditEmployee(Employee employee)
+    {
+        currentEmployee = new Employee
+        {
+            Id = employee.Id,
+            FirstName = employee.FirstName,
+            LastName = employee.LastName,
+            Email = employee.Email,
+            PhoneNumber = employee.PhoneNumber,
+            Department = employee.Department,
+            Position = employee.Position,
+            EmploymentType = employee.EmploymentType,
+            Salary = employee.Salary,
+            HireDate = employee.HireDate,
+            TerminationDate = employee.TerminationDate
+        };
+        isEditMode = true;
+        ClearStatus();
+        showModal = true;
+    }
+
+    private async Task SaveEmployee()
+    {
+        try
+        {
+            if (isEditMode)
+            {
+                await EmployeeService.UpdateEmployeeAsync(currentEmployee);
+            }
+            else
+            {
+                await EmployeeService.CreateEmployeeAsync(currentEmployee);
+            }
+
+            await LoadEmployees();
+            CloseModal();
+            ShowStatus(isEditMode ? "Pracownik został zaktualizowany." : "Pracownik został dodany.", "alert-success");
+        }
+        catch (Exception ex)
+        {
+            ShowStatus($"Nie udało się zapisać pracownika: {ex.Message}", "alert-danger");
+        }
+    }
+
+    private async Task DeleteEmployee(int id)
+    {
+        var employee = employees.FirstOrDefault(e => e.Id == id);
+        if (employee is null)
+        {
+            ShowStatus("Nie znaleziono pracownika do usunięcia.", "alert-warning");
+            return;
+        }
+
+        var confirmed = await JSRuntime.InvokeAsync<bool>(
+            "confirm",
+            $"Czy na pewno chcesz usunąć lub dezaktywować pracownika: {employee.FullName}?");
+
+        if (confirmed)
+        {
+            try
+            {
+                var wasActive = employee.IsActive;
+                await EmployeeService.DeleteEmployeeAsync(id);
+                await LoadEmployees();
+
+                var stillExists = employees.FirstOrDefault(e => e.Id == id);
+                if (stillExists is null)
+                {
+                    ShowStatus($"Pracownik {employee.FullName} został usunięty.", "alert-success");
+                }
+                else if (wasActive && !stillExists.IsActive)
+                {
+                    ShowStatus($"Pracownik {employee.FullName} miał powiązania w systemie, więc został bezpiecznie dezaktywowany zamiast usunięty.", "alert-warning");
+                }
+                else
+                {
+                    ShowStatus($"Status pracownika {employee.FullName} został zaktualizowany.", "alert-info");
+                }
+            }
+            catch (Exception ex)
+            {
+                ShowStatus($"Nie udało się usunąć pracownika: {ex.Message}", "alert-danger");
+            }
+        }
+    }
+
+    private void CloseModal()
+    {
+        showModal = false;
+        currentEmployee = new();
+    }
+
+    private void ShowStatus(string message, string cssClass)
+    {
+        statusMessage = message;
+        statusMessageClass = cssClass;
+    }
+
+    private void ClearStatus()
+    {
+        statusMessage = "";
+        statusMessageClass = "alert-info";
+    }
+
+    private string GetDepartmentText(Department department) => department switch
+    {
+        Department.IT => "IT",
+        Department.HR => "Zasoby Ludzkie",
+        Department.Marketing => "Marketing",
+        Department.Sales => "Sprzedaż",
+        Department.Finance => "Finanse",
+        Department.Operations => "Operacje",
+        _ => department.ToString()
+    };
+
+    private string GetPositionText(Position position) => position switch
+    {
+        Position.Manager => "Kierownik",
+        Position.SeniorDeveloper => "Senior Developer",
+        Position.Developer => "Developer",
+        Position.JuniorDeveloper => "Junior Developer",
+        Position.QAEngineer => "Tester QA",
+        Position.ProjectManager => "Project Manager",
+        Position.BusinessAnalyst => "Analityk Biznesowy",
+        Position.DevOpsEngineer => "DevOps Engineer",
+        Position.UIUXDesigner => "UI/UX Designer",
+        Position.SalesRepresentative => "Przedstawiciel Handlowy",
+        Position.HRSpecialist => "Specjalista HR",
+        Position.AccountManager => "Account Manager",
+        Position.DataAnalyst => "Analityk Danych",
+        Position.SystemAdmin => "Administrator Systemu",
+        Position.TechnicalWriter => "Technical Writer",
+        _ => position.ToString()
+    };
+
+    private string GetEmploymentTypeText(EmploymentType type) => type switch
+    {
+        EmploymentType.FullTime => "Pełny etat",
+        EmploymentType.PartTime => "Część etatu",
+        EmploymentType.Contract => "Kontrakt",
+        EmploymentType.Intern => "Staż",
+        _ => type.ToString()
+    };
+}
